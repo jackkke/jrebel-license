@@ -1,8 +1,9 @@
 package com.vvvtimes.server;
 
+import com.google.gson.JsonArray;
+import com.google.gson.JsonObject;
 import com.vvvtimes.JrebelUtil.JrebelSign;
 import com.vvvtimes.util.rsasign;
-import net.sf.json.JSONObject;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -11,13 +12,11 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.util.*;
 
-import javax.servlet.http.HttpServletRequest;
-import javax.servlet.http.HttpServletResponse;
-
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import org.eclipse.jetty.server.Request;
 import org.eclipse.jetty.server.Server;
 import org.eclipse.jetty.server.handler.AbstractHandler;
-
 
 public class MainServer extends AbstractHandler {
 
@@ -126,75 +125,88 @@ public class MainServer extends AbstractHandler {
                 + "/{tokenname}, with any email.");
         System.out.println("JRebel 2018.1 and later version Activation address was: http://localhost:" + port
                 + "/{guid}(eg:http://localhost:" + port + "/" + UUID.randomUUID() + "), with any email.");
-
+        String stop = arguments.get("s");
+        if (stop != null && port.matches("\\d+")) {
+            JrebelSign jrebelSign = new JrebelSign();
+            jrebelSign.toLeaseCreateJson("clientRandomness", "guid", false, "validFrom", "validUntil");
+            String sign = rsasign.Sign(jrebelSign.getSignature());
+            System.out.println("test sign = " + sign);
+            Thread.sleep(1000L * Integer.parseInt(stop));
+            server.stop();
+        }
         server.join();
     }
 
+    @Override
     public void handle(String target, Request baseRequest, HttpServletRequest request, HttpServletResponse response)
             throws IOException {
-        System.out.println(target);
-
-        if (target.equals("/")) {
-            indexHandler(target, baseRequest, request, response);
-        } else if (target.equals("/jrebel/leases")) {
-            jrebelLeasesHandler(target, baseRequest, request, response);
-        } else if (target.equals("/jrebel/leases/1")) {
-            jrebelLeases1Handler(target, baseRequest, request, response);
-        } else if (target.equals("/agent/leases")) {
-            jrebelLeasesHandler(target, baseRequest, request, response);
-        } else if (target.equals("/agent/leases/1")) {
-            jrebelLeases1Handler(target, baseRequest, request, response);
-        } else if (target.equals("/jrebel/validate-connection")) {
-            jrebelValidateHandler(target, baseRequest, request, response);
-        } else if (target.equals("/rpc/ping.action")) {
-            pingHandler(target, baseRequest, request, response);
-        } else if (target.equals("/rpc/obtainTicket.action")) {
-            obtainTicketHandler(target, baseRequest, request, response);
-        } else if (target.equals("/rpc/releaseTicket.action")) {
-            releaseTicketHandler(target, baseRequest, request, response);
-        } else {
-            response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+        try {
+            if (target.equals("/")) {
+                indexHandler(target, baseRequest, request, response);
+            } else if (target.equals("/jrebel/leases")) {
+                jrebelLeasesHandler(baseRequest, request, response);
+            } else if (target.equals("/jrebel/leases/1")) {
+                jrebelLeases1Handler(baseRequest, request, response);
+            } else if (target.equals("/agent/leases")) {
+                jrebelLeasesHandler(baseRequest, request, response);
+            } else if (target.equals("/agent/leases/1")) {
+                jrebelLeases1Handler(baseRequest, request, response);
+            } else if (target.equals("/jrebel/validate-connection")) {
+                jrebelValidateHandler(baseRequest, response);
+            } else if (target.equals("/rpc/ping.action")) {
+                pingHandler(baseRequest, request, response);
+            } else if (target.equals("/rpc/obtainTicket.action")) {
+                obtainTicketHandler(baseRequest, request, response);
+            } else if (target.equals("/rpc/releaseTicket.action")) {
+                releaseTicketHandler(baseRequest, request, response);
+            } else {
+                System.out.println("unknown target: " + target);
+                response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+            }
+        } catch (Throwable e) {
+            e.printStackTrace();
+            System.out.println("请求异常 target ： " + target + ", error is " + e.getMessage());
         }
     }
     
     /**
      * 构建基础响应JSON对象
      */
-    private JSONObject buildBaseResponse() {
-        JSONObject jsonObject = new JSONObject();
-        jsonObject.put("serverVersion", SERVER_VERSION);
-        jsonObject.put("serverProtocolVersion", SERVER_PROTOCOL_VERSION);
-        jsonObject.put("serverGuid", SERVER_GUID);
-        jsonObject.put("groupType", GROUP_TYPE_MANAGED);
-        jsonObject.put("statusCode", STATUS_SUCCESS);
+    private JsonObject buildBaseResponse() {
+        JsonObject jsonObject = new JsonObject();
+        jsonObject.addProperty("serverVersion", SERVER_VERSION);
+        jsonObject.addProperty("serverProtocolVersion", SERVER_PROTOCOL_VERSION);
+        jsonObject.addProperty("serverGuid", SERVER_GUID);
+        jsonObject.addProperty("groupType", GROUP_TYPE_MANAGED);
+        jsonObject.addProperty("statusCode", STATUS_SUCCESS);
         return jsonObject;
     }
     
     /**
      * 构建完整的许可证响应JSON对象
      */
-    private JSONObject buildLicenseResponse(boolean offline, String username, long validFrom, long validUntil) {
-        JSONObject jsonObject = buildBaseResponse();
-        jsonObject.put("id", ID);
-        jsonObject.put("licenseType", LICENSE_TYPE);
-        jsonObject.put("evaluationLicense", false);
-        jsonObject.put("serverRandomness", "H2ulzLlh7E0=");
-        jsonObject.put("seatPoolType", SEAT_POOL_TYPE_STANDALONE);
-        jsonObject.put("offline", offline);
-        jsonObject.put("validFrom", validFrom);
-        jsonObject.put("validUntil", validUntil);
-        jsonObject.put("company", username);
-        jsonObject.put("orderId", "");
-        jsonObject.put("zeroIds", Collections.emptyList());
-        jsonObject.put("licenseValidFrom", validFrom);
-        jsonObject.put("licenseValidUntil", validUntil);
+    private JsonObject buildLicenseResponse(boolean offline, String username, long validFrom, long validUntil) {
+        JsonObject jsonObject = buildBaseResponse();
+        jsonObject.addProperty("id", ID);
+        jsonObject.addProperty("licenseType", LICENSE_TYPE);
+        jsonObject.addProperty("evaluationLicense", false);
+        jsonObject.addProperty("serverRandomness", "H2ulzLlh7E0=");
+        jsonObject.addProperty("seatPoolType", SEAT_POOL_TYPE_STANDALONE);
+        jsonObject.addProperty("offline", offline);
+        jsonObject.addProperty("validFrom", validFrom);
+        jsonObject.addProperty("validUntil", validUntil);
+        jsonObject.addProperty("company", username);
+        jsonObject.addProperty("orderId", "");
+        jsonObject.add("zeroIds", new JsonArray());
+        jsonObject.addProperty("licenseValidFrom", validFrom);
+        jsonObject.addProperty("licenseValidUntil", validUntil);
         return jsonObject;
     }
     
     /**
      * 发送JSON响应
      */
-    private void sendJsonResponse(Request baseRequest, HttpServletResponse response, JSONObject jsonObject) throws IOException {
+    private void sendJsonResponse(Request baseRequest, HttpServletResponse response, JsonObject jsonObject) throws IOException {
         response.setContentType(CONTENT_TYPE_JSON);
         response.setStatus(HttpServletResponse.SC_OK);
         baseRequest.setHandled(true);
@@ -202,12 +214,12 @@ public class MainServer extends AbstractHandler {
     }
 
     private void jrebelValidateHandler(Request baseRequest, HttpServletResponse response) throws IOException {
-        JSONObject jsonObject = buildBaseResponse();
-        jsonObject.put("company", COMPANY_ADMIN);
-        jsonObject.put("canGetLease", true);
-        jsonObject.put("licenseType", LICENSE_TYPE);
-        jsonObject.put("evaluationLicense", false);
-        jsonObject.put("seatPoolType", SEAT_POOL_TYPE_STANDALONE);
+        JsonObject jsonObject = buildBaseResponse();
+        jsonObject.addProperty("company", COMPANY_ADMIN);
+        jsonObject.addProperty("canGetLease", true);
+        jsonObject.addProperty("licenseType", LICENSE_TYPE);
+        jsonObject.addProperty("evaluationLicense", false);
+        jsonObject.addProperty("seatPoolType", SEAT_POOL_TYPE_STANDALONE);
         
         sendJsonResponse(baseRequest, response, jsonObject);
     }
@@ -215,12 +227,12 @@ public class MainServer extends AbstractHandler {
     private void jrebelLeases1Handler(Request baseRequest, HttpServletRequest request, HttpServletResponse response) throws IOException {
         String username = request.getParameter("username");
         
-        JSONObject jsonObject = buildBaseResponse();
-        jsonObject.put("msg", null);
-        jsonObject.put("statusMessage", null);
+        JsonObject jsonObject = buildBaseResponse();
+        jsonObject.add("msg", null);
+        jsonObject.add("statusMessage", null);
         
         if (username != null) {
-            jsonObject.put("company", username);
+            jsonObject.addProperty("company", username);
         }
         
         sendJsonResponse(baseRequest, response, jsonObject);
@@ -253,8 +265,8 @@ public class MainServer extends AbstractHandler {
                     String.valueOf(validFrom), String.valueOf(validUntil));
 
             // 构建响应JSON
-            JSONObject jsonObject = buildLicenseResponse(offline, username, validFrom, validUntil);
-            jsonObject.put("signature", JREBEL_SIGN.getSignature());
+            JsonObject jsonObject = buildLicenseResponse(offline, username, validFrom, validUntil);
+            jsonObject.addProperty("signature", JREBEL_SIGN.getSignature());
             
             sendJsonResponse(baseRequest, response, jsonObject);
             
@@ -356,7 +368,7 @@ public class MainServer extends AbstractHandler {
     }
 
     private void indexHandler(String target, Request baseRequest, HttpServletRequest request,
-            HttpServletResponse response) throws IOException {
+                              HttpServletResponse response) throws IOException {
         response.setContentType("text/html; charset=utf-8");
         response.setStatus(HttpServletResponse.SC_OK);
         baseRequest.setHandled(true);
